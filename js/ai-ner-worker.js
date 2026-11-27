@@ -32,16 +32,28 @@ async function ensurePipeline(origin) {
     hasLocalModel = false;
   }
 
+  // L'API Cache Storage del navegador només està disponible en contextos segurs (HTTPS o localhost).
+  // Si s'accedeix via http://IP:port (p. ex. Dokploy sense domini), la desactivem per evitar errors.
+  let canUseBrowserCache = false;
+  if (typeof self.caches !== 'undefined') {
+    try {
+      await self.caches.open('transformers-cache');
+      canUseBrowserCache = true;
+    } catch (_e) {
+      canUseBrowserCache = false;
+    }
+  }
+
   if (hasLocalModel) {
     env.localModelPath = `${origin}/models/`;
     env.allowLocalModels = true;
     env.allowRemoteModels = false;
-    env.useBrowserCache = true;
+    env.useBrowserCache = canUseBrowserCache;
     self.postMessage({ type: 'progress', pct: 15, message: 'Carregant model IA local des del servidor FALCÓ...' });
   } else {
     env.allowLocalModels = false;
     env.allowRemoteModels = true;
-    env.useBrowserCache = true;
+    env.useBrowserCache = canUseBrowserCache;
   }
 
   nerPipeline = await pipeline('token-classification', MODEL_ID, {
