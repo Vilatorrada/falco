@@ -3,9 +3,11 @@ node_modules/
 .env
 .env.*
 
-# Models IA pesats descarregats en local (generables amb `npm run download-model`)
+# Models IA i motors WASM/OCR pesats (es descarreguen automàticament al build de Docker o amb `npm run download-model`)
 models/*
 !models/.gitkeep
+lib/transformers/
+lib/tesseract/
 
 # Fitxers temporals i del sistema
 *.log

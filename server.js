@@ -32,6 +32,7 @@ const MIME_TYPES = {
   '.ico': 'image/x-icon',
   '.wasm': 'application/wasm',
   '.onnx': 'application/octet-stream',
+  '.gz': 'application/gzip',
   '.txt': 'text/plain; charset=utf-8'
 };
 
@@ -94,6 +95,14 @@ const GS_INFO = detectGhostscriptBinary();
 function hasLocalAiModel() {
   const cfgPath = path.join(ROOT_DIR, 'models', 'Xenova', 'bert-base-multilingual-cased-ner-hrl', 'config.json');
   return fs.existsSync(cfgPath);
+}
+
+function hasLocalTransformers() {
+  return fs.existsSync(path.join(ROOT_DIR, 'lib', 'transformers', 'transformers.min.js'));
+}
+
+function hasLocalTesseract() {
+  return fs.existsSync(path.join(ROOT_DIR, 'lib', 'tesseract', 'tesseract.min.js'));
 }
 
 function sendJson(res, statusCode, obj) {
@@ -254,7 +263,9 @@ const server = http.createServer(async (req, res) => {
       version: '1.0.0',
       ghostscript: Boolean(GS_INFO),
       ghostscriptVersion: GS_INFO ? GS_INFO.version : null,
-      localAiModel: hasLocalAiModel()
+      localAiModel: hasLocalAiModel(),
+      localTransformers: hasLocalTransformers(),
+      localTesseract: hasLocalTesseract()
     });
     return;
   }
@@ -334,7 +345,7 @@ const server = http.createServer(async (req, res) => {
       'Content-Length': stats.size,
       'X-Content-Type-Options': 'nosniff',
       'Referrer-Policy': 'no-referrer',
-      'Cache-Control': isHeavyStatic ? 'public, max-age=86400' : 'no-cache'
+      'Cache-Control': isHeavyStatic ? 'public, max-age=604800' : 'no-cache'
     });
 
     if (req.method === 'HEAD') {
@@ -354,8 +365,11 @@ const server = http.createServer(async (req, res) => {
 if (require.main === module) {
   server.listen(PORT, HOST, () => {
     const gsLabel = GS_INFO ? `Ghostscript ${GS_INFO.version} ACTIU` : 'Ghostscript NO detectat (mode navegador)';
-    const aiLabel = hasLocalAiModel() ? 'Model IA local ACTIU' : 'Model IA sota demanda';
-    console.log(`FALCÓ v1.0 disponible a http://localhost:${PORT} · ${gsLabel} · ${aiLabel}`);
+    const aiLabel = (hasLocalAiModel() && hasLocalTransformers())
+      ? 'IA NER + WASM 100% locals (0 consultes externes)'
+      : (hasLocalAiModel() ? 'Model IA local ACTIU' : 'Model IA sota demanda');
+    const ocrLabel = hasLocalTesseract() ? 'OCR local ACTIU' : 'OCR sota demanda';
+    console.log(`FALCÓ v1.0 disponible a http://localhost:${PORT} · ${gsLabel} · ${aiLabel} · ${ocrLabel}`);
   });
 
   // Tancament net en Docker / Dokploy quan arriba SIGTERM o SIGINT

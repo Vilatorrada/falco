@@ -44,28 +44,25 @@ npm run docker:dev
 ```
 Obre `http://localhost:3000`.
 
-Per crear una imatge **100% intranet offline** amb el model d'IA NER ja pre-descarregat dins del contenidor:
+Per construir una imatge lleugera **sense** pre-descarregar IA/OCR (si no els fas servir o prefereixes càrrega sota demanda):
 ```bash
-docker build --build-arg PRELOAD_AI_MODEL=true -t falco-pdf:1.0 .
-docker run -d -p 3000:3000 --name falco-pdf falco-pdf:1.0
+docker build --build-arg PRELOAD_AI_MODEL=false -t falco-pdf:1.0 .
 ```
 
-### Opció B — Desplegament a Dokploy (Producció / Intranet)
+### Opció B — Desplegament a Dokploy (Producció / Intranet 100% offline)
 1. A Dokploy, crea un servei de tipus **Application** (més net que Compose per a un sol contenidor).
 2. **Provider:** Git / GitHub -> `https://github.com/Vilatorrada/falco.git`, branca **`main`**.
 3. **Build Type:** **Dockerfile** (`Dockerfile`, context `.`).
-4. **Domains:** assigna el teu domini (ex. `falco.santjoanvilatorrada.cat`), activa **HTTPS (Let's Encrypt)** i indica **Container Port: `3000`**.
-5. *(Opcional)* Si vols que el servidor serveixi el model IA NER des de la pròpia intranet (sense dependre de HuggingFace), afegeix als **Build Arguments**:
-   ```env
-   PRELOAD_AI_MODEL=true
-   ```
-6. Fes clic a **Deploy**. El contenidor inclou Ghostscript i `HEALTHCHECK` a `/healthz`.
+4. **Accés:**
+   - **Amb domini:** a **Domains**, assigna el domini, activa HTTPS i indica **Container Port: `3000`**.
+   - **Només per IP i port:** a **Advanced → Ports**, afegeix **Published Port** (ex. `3002`) → **Target Port: `3000`**.
+5. Fes clic a **Deploy**. El `Dockerfile` ja inclou per defecte **Ghostscript**, el **model IA NER**, **Transformers.js WASM** i **Tesseract OCR (`cat` + `spa`)** dins la imatge (**0 consultes externes**), amb caché de capes perquè futurs *deploys* siguin ràpids i *healthcheck* a `/healthz`.
 
 ### Opció C — En local amb Node.js (>= 18)
 ```bash
 npm start
 ```
-*(Opcional: `npm run download-model` per descarregar el model IA dins `models/` i servir-lo des del teu servidor local).*
+*(Opcional: `npm run download-model` per pre-descarregar en local el model IA NER, Transformers WASM i Tesseract OCR).*
 
 ---
 

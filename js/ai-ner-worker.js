@@ -22,7 +22,22 @@ async function ensurePipeline(origin) {
   if (nerPipeline) return nerPipeline;
 
   self.postMessage({ type: 'progress', pct: 5, message: 'Carregant motor WebAssembly en segon pla...' });
-  const { pipeline, env } = await import(TRANSFORMERS_CDN);
+
+  // Comprovem si el servidor FALCÓ serveix Transformers.js + ONNX WASM en local (0 consultes externes)
+  const localTransformersUrl = `${origin}/lib/transformers/transformers.min.js`;
+  let hasLocalTransformers = false;
+  try {
+    const probeTf = await fetch(localTransformersUrl, { method: 'HEAD' });
+    hasLocalTransformers = probeTf.ok;
+  } catch (_e) {
+    hasLocalTransformers = false;
+  }
+
+  const { pipeline, env } = await import(hasLocalTransformers ? localTransformersUrl : TRANSFORMERS_CDN);
+
+  if (hasLocalTransformers && env.backends && env.backends.onnx && env.backends.onnx.wasm) {
+    env.backends.onnx.wasm.wasmPaths = `${origin}/lib/transformers/`;
+  }
 
   let hasLocalModel = false;
   try {

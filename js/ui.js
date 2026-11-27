@@ -118,6 +118,10 @@ window.FalcoUI = (function () {
       dom.gsProfile.value = 'none';
       dom.gsProfile.disabled = true;
     }
+    const aiStatusEl = document.getElementById('anonAiStatus');
+    if (aiStatusEl && caps.localAiModel && caps.localTransformers) {
+      aiStatusEl.textContent = 'IA 100% local al servidor FALCÓ (0 consultes externes).';
+    }
     syncIndexControlsState();
   }
 

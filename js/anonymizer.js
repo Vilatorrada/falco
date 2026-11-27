@@ -813,23 +813,47 @@ window.FalcoAnonymizer = (function () {
 
     try {
       setAiStatus('Carregant motor OCR local (Tesseract.js)...');
+
+      // Comprovem si el servidor FALCÓ té Tesseract OCR + idiomes (cat+spa) precarregats en local
+      let hasLocalTesseract = false;
+      if (window.location.protocol !== 'file:') {
+        try {
+          const probe = await fetch('lib/tesseract/tesseract.min.js', { method: 'HEAD' });
+          hasLocalTesseract = probe.ok;
+        } catch (_e) {
+          hasLocalTesseract = false;
+        }
+      }
+
       if (typeof window.Tesseract === 'undefined') {
         await new Promise((resolve, reject) => {
           const s = document.createElement('script');
-          s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
+          s.src = hasLocalTesseract
+            ? 'lib/tesseract/tesseract.min.js'
+            : 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';
           s.onload = resolve;
-          s.onerror = () => reject(new Error("No s'ha pogut carregar Tesseract.js (cal connexió el primer cop)."));
+          s.onerror = () => reject(new Error("No s'ha pogut carregar Tesseract.js."));
           document.head.appendChild(s);
         });
       }
 
-      const result = await window.Tesseract.recognize(dom.anonCanvas, 'spa+cat', {
+      const ocrOptions = {
         logger: (m) => {
           if (m.status === 'recognizing text' && typeof m.progress === 'number') {
             setAiStatus(`OCR llegint escaneig (${Math.round(m.progress * 100)}%)...`);
           }
         }
-      });
+      };
+
+      if (hasLocalTesseract) {
+        const origin = window.location.origin;
+        ocrOptions.workerPath = `${origin}/lib/tesseract/worker.min.js`;
+        ocrOptions.corePath = `${origin}/lib/tesseract/core`;
+        ocrOptions.langPath = `${origin}/lib/tesseract/lang`;
+        ocrOptions.workerBlobURL = false;
+      }
+
+      const result = await window.Tesseract.recognize(dom.anonCanvas, 'spa+cat', ocrOptions);
 
       const words = result?.data?.words || [];
       const fullOcrText = result?.data?.text || '';
