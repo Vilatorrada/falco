@@ -1,0 +1,9 @@
+services:
+  falco:
+    build: .
+    container_name: falco-pdf
+    ports:
+      - "3000:3000"
+    restart: unless-stopped
+    environment:
+      - PORT=3000

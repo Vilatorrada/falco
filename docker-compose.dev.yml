@@ -1,0 +1,22 @@
+# Mode desenvolupament amb Docker: Ghostscript ACTIU + canvis en viu sense reconstruir la imatge!
+# Executa: npm run docker:dev  (o: docker compose -f docker-compose.dev.yml up --build)
+services:
+  falco-dev:
+    build: .
+    container_name: falco-pdf-dev
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./server.js:/app/server.js:ro
+      - ./index.html:/app/index.html:ro
+      - ./css:/app/css:ro
+      - ./js:/app/js:ro
+      - ./lib:/app/lib:ro
+      - ./models:/app/models:ro
+      - ./falco_icon.png:/app/falco_icon.png:ro
+      - ./falco_icon.ico:/app/falco_icon.ico:ro
+      - ./ajuntament_logo.png:/app/ajuntament_logo.png:ro
+    environment:
+      - PORT=3000
+      - NODE_ENV=development
+    command: ["node", "--watch", "server.js"]

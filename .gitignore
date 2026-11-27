@@ -1,0 +1,19 @@
+# Dependències i entorns
+node_modules/
+.env
+.env.*
+
+# Models IA pesats descarregats en local (generables amb `npm run download-model`)
+models/*
+!models/.gitkeep
+
+# Fitxers temporals i del sistema
+*.log
+*.bak
+*.tmp
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Projectes d'usuari
+*.falco.json

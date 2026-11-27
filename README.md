@@ -1,0 +1,61 @@
+# FALCÓ v1.0
+
+**F**usió d'**A**rxius, **L**listat de **C**ontinguts i **O**rdenació.
+
+Aplicació web 100% local i privada per fusionar múltiples PDFs i imatges, generar índexs automàtics paginats i clicables, gestionar pàgines i orientacions, anonimitzar dades personals (manualment, per patrons, OCR o amb IA NER WebAssembly) i optimitzar la mida dels PDFs amb Ghostscript conservant el text 100% seleccionable.
+
+---
+
+## Funcionalitats principals (v1.0)
+
+1. **Pas 1 — Documents i Ordre**
+   - Arrossega PDFs, imatges (JPG/PNG) o **carpetes senceres**.
+   - Manté les mides i orientacions originals de cada pàgina (vertical, horitzontal, A4, A3...).
+   - **Gestor visual de pàgines**: selecciona/exclou pàgines amb miniatures o rangs (`1-3, 5, 8-10`) i gira pàgines individuals o tot el document veient el resultat a l'instant.
+   - Seccions separadores a l'índex, ordenació A–Z dins de cada secció, i desar/obrir projectes `.falco.json`.
+
+2. **Pas 2 — Anonimització i Privacitat (sobre tot el dossier unit)**
+   - **Detecció automàtica 100% local**: DNI/NIE/CIF, correus electrònics, telèfons, IBAN, dates, **camps de formulari PDF (AcroForm)** i **signatures digitals**, més paraules clau personalitzades.
+   - **IA Local WebAssembly (català i castellà)**: model `Xenova/bert-base-multilingual-cased-ner-hrl` per detectar **Noms de persones (PER)**, **Llocs/Adreces (LOC)** i **Organitzacions (ORG)** directament al navegador.
+   - **OCR local (Tesseract.js)** per a pàgines escanejades en imatge.
+   - **Mode revisió transparent**: permet llegir el text abans de censurar-lo i marcar/desmarcar cada coincidència.
+   - **Redacció irreversible**: les pàgines censurades es rasteritzen amb els quadres negres cremats als píxels (impossible copiar el text ocultat).
+   - Neteja de metadades del PDF, anonimització ràpida de títols i *Mode enviament segur (aplanar tot)*.
+
+3. **Pas 3 — Exportació i Índex**
+   - **Optimització vectorial amb Ghostscript** (`/ebook`, `/screen`, `/printer` + escala de grisos opcional) a dalt de tot, conservant el text 100% seleccionable.
+   - Mode **fusió directa sense índex** per defecte, o **índex multipàgina automàtic** activable amb previsualització A4 en directe i **enllaços interns clicables**.
+   - **Marcadors laterals (Bookmarks)**, numeració al peu, botó *«Tornar a l'índex»* i **marca d'aigua diagonal** opcional.
+
+---
+
+## Posada en marxa
+
+### Opció A — Docker (Recomanada: inclou Node + Ghostscript)
+Producció:
+```bash
+npm run docker:prod
+# (equivalent a: docker compose up -d --build)
+```
+
+Desenvolupament (amb canvis en viu sense reconstruir la imatge):
+```bash
+npm run docker:dev
+```
+Obre `http://localhost:3000`.
+
+Per crear una imatge **100% intranet offline** amb el model d'IA NER ja pre-descarregat dins del contenidor:
+```bash
+docker build --build-arg PRELOAD_AI_MODEL=true -t falco-pdf:1.0 .
+docker run -d -p 3000:3000 --name falco-pdf falco-pdf:1.0
+```
+
+### Opció B — En local amb Node.js (>= 18)
+```bash
+npm start
+```
+*(Opcional: `npm run download-model` per descarregar el model IA dins `models/` i servir-lo des del teu servidor local).*
+
+---
+
+© 2026 Ajuntament de Sant Joan de Vilatorrada · Tots els drets reservats.

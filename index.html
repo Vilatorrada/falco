@@ -1,0 +1,533 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FALCÓ — Fusió d'Arxius, Llistat de Continguts i Ordenació</title>
+  <link rel="icon" type="image/png" href="falco_icon.png" />
+  <link rel="stylesheet" href="css/styles.css" />
+  <!-- Llibreries locals: FALCÓ funciona 100% offline sense connexió a Internet -->
+  <script src="lib/pdf-lib.min.js" defer></script>
+  <script src="lib/pdf.min.js" defer></script>
+  <script src="js/state.js" defer></script>
+  <script src="js/pdf-engine.js" defer></script>
+  <script src="js/page-selector.js" defer></script>
+  <script src="js/ai-ner.js" defer></script>
+  <script src="js/anonymizer.js" defer></script>
+  <script src="js/ui.js" defer></script>
+</head>
+<body>
+
+  <header>
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon">
+          <img src="falco_icon.png" alt="Logotip FALCÓ" />
+        </div>
+        <div>
+          <h1>FALCÓ</h1>
+          <p class="brand-acronym">
+            <strong>F</strong>usió d'<strong>A</strong>rxius, <strong>L</strong>listat de <strong>C</strong>ontinguts i <strong>O</strong>rdenació
+          </p>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <div class="privacy-badge" title="Els fitxers es processen directament al teu equip sense pujar-se a cap servidor">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+          </svg>
+          100% Privat al teu equip
+        </div>
+        <div class="header-project-actions">
+          <button type="button" class="btn-header" id="saveProjectBtn" title="Desar l'estructura i configuració (.falco.json)">
+            Desar projecte
+          </button>
+          <button type="button" class="btn-header" id="loadProjectBtn" title="Carregar un fitxer .falco.json">
+            Obrir projecte
+          </button>
+          <input type="file" id="projectFileInput" accept=".json,.falco.json" style="display:none;" />
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Navegació guiada en 3 passos -->
+  <nav class="stepper-bar" aria-label="Passos de treball">
+    <div class="stepper-inner">
+      <button type="button" class="step-tab active" data-step="1" id="stepTab1">
+        <span class="step-num">1</span>
+        <span class="step-text">
+          <strong>Documents i Ordre</strong>
+          <small id="step1Meta">Afegeix PDFs o imatges</small>
+        </span>
+      </button>
+
+      <div class="step-connector"></div>
+
+      <button type="button" class="step-tab" data-step="2" id="stepTab2">
+        <span class="step-num">2</span>
+        <span class="step-text">
+          <strong>Anonimització i Privacitat</strong>
+          <small id="step2Meta">Opcional · Manual o IA</small>
+        </span>
+      </button>
+
+      <div class="step-connector"></div>
+
+      <button type="button" class="step-tab" data-step="3" id="stepTab3">
+        <span class="step-num">3</span>
+        <span class="step-text">
+          <strong>Exportació i Índex</strong>
+          <small id="step3Meta">Fusió directa sense índex</small>
+        </span>
+      </button>
+    </div>
+  </nav>
+
+  <main class="wizard-main">
+    <!-- ==================== PAS 1: DOCUMENTS I ORDRE ==================== -->
+    <section class="step-panel active" id="stepPanel1">
+      <div class="card step1-shell">
+        <div class="dropzone" id="dropzone">
+          <div class="dropzone-icon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+          </div>
+          <div class="dropzone-copy">
+            <h2>Arrossega PDFs, imatges o carpetes senceres aquí</h2>
+            <p>O fes clic per seleccionar fitxers (manté formats verticals i horitzontals)</p>
+          </div>
+          <input type="file" id="fileInput" accept="application/pdf,.pdf,image/png,image/jpeg,.png,.jpg,.jpeg" multiple />
+        </div>
+
+        <div class="toolbar">
+          <div class="stats" id="statsText">Cap document afegit encara</div>
+          <div class="toolbar-actions">
+            <button type="button" class="btn-sm accent" id="addSectionBtn" title="Afegir un títol separador a l'índex">
+              + Afegir secció
+            </button>
+            <button type="button" class="btn-sm" id="sortAlphaBtn" title="Ordenar alfabèticament dins de cada secció">
+              Ordenar A–Z
+            </button>
+            <button type="button" class="btn-sm danger" id="clearAllBtn">
+              Buidar llista
+            </button>
+          </div>
+        </div>
+
+        <div id="pdfList" class="pdf-list"></div>
+
+        <div class="wizard-step-footer step1-footer">
+          <span class="step-footer-hint">Arrossega per reordenar o fes clic a <strong>«Veure / Girar»</strong> per miniatures, girar o excloure fulls.</span>
+          <div class="step-footer-actions">
+            <button type="button" class="btn-secondary inline-btn" id="goToStep3DirectBtn" disabled>
+              Saltar a Exportació →
+            </button>
+            <button type="button" class="btn-primary inline-btn" id="goToStep2Btn" disabled>
+              Següent →
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAS 2: ANONIMITZACIÓ I PRIVACITAT (DOSSIER SENCER) ==================== -->
+    <section class="step-panel" id="stepPanel2">
+      <div class="card step2-shell">
+        <!-- Barra compacta d'higiene global -->
+        <div class="privacy-top-bar">
+          <div class="privacy-top-checks">
+            <label class="checkbox-label">
+              <input type="checkbox" id="optStripMetadata" checked />
+              <span><strong>Netejar metadades</strong> (autor/equip)</span>
+            </label>
+            <label class="checkbox-label">
+              <input type="checkbox" id="optFlattenAll" autocomplete="off" />
+              <span><strong>Aplanar tot</strong> (enviament segur)</span>
+            </label>
+          </div>
+          <div class="privacy-top-right">
+            <button type="button" class="btn-sm accent" id="anonTitlesBtn" title="Substitueix els títols per Document 01, 02... per evitar noms personals a l'índex">
+              Anonimitzar títols
+            </button>
+            <span class="badge anon-badge" id="privacyTotalBadge">0 censures actives</span>
+          </div>
+        </div>
+
+        <!-- Editor visual unificat sobre TOT el document enganxat -->
+        <div id="anonEmptyState" class="empty-state" style="margin: 22px; flex: 1;">
+          Afegeix documents al Pas 1 per revisar i anonimitzar el dossier sencer aquí.
+        </div>
+
+        <div id="anonWorkspaceWrap" class="anon-workspace-wrap" style="display: none;">
+          <div class="anon-inline-header">
+            <div class="anon-inline-nav">
+              <button type="button" class="btn-sm" id="anonPrevBtn" title="Drecera: Fletxa esquerra">← Full ant.</button>
+              <span id="anonPageLabel" class="anon-page-indicator">Full 1 de 1</span>
+              <button type="button" class="btn-sm" id="anonNextBtn" title="Drecera: Fletxa dreta">Full seg. →</button>
+              <button type="button" class="btn-sm accent" id="anonNextHitBtn" title="Salta directament al següent full amb deteccions/censures">Seg. detecció ↷</button>
+            </div>
+
+            <div class="anon-zoom-controls" title="També pots usar Ctrl + Roda del ratolí">
+              <button type="button" class="btn-sm" id="anonZoomOutBtn" title="Allunyar (−)">−</button>
+              <span id="anonZoomLabel" class="anon-zoom-label">100%</span>
+              <button type="button" class="btn-sm" id="anonZoomInBtn" title="Apropar (+)">+</button>
+              <button type="button" class="btn-sm" id="anonZoomFitWidthBtn" title="Ajustar a l'amplada del visor">Amplada</button>
+              <button type="button" class="btn-sm" id="anonZoomFitPageBtn" title="Veure tota la pàgina sencera">Sencera</button>
+            </div>
+
+            <div class="anon-doc-jump-wrap">
+              <label for="anonDocJump">Document:</label>
+              <select id="anonDocJump" class="form-control"></select>
+            </div>
+          </div>
+
+          <div class="anon-workspace anon-inline-workspace">
+            <div class="anon-canvas-stage" id="anonCanvasStage">
+              <div class="anon-canvas-wrapper">
+                <canvas id="anonCanvas"></canvas>
+                <canvas id="anonOverlay"></canvas>
+              </div>
+            </div>
+
+            <aside class="anon-sidebar">
+              <div class="anon-controls-fixed">
+                <div class="anon-section-title">1. Detecció automàtica (local)</div>
+                <div class="anon-pii-checks cols-3">
+                  <label><input type="checkbox" id="anonPiiDni" checked /> DNI/NIF</label>
+                  <label><input type="checkbox" id="anonPiiEmail" checked /> Correus</label>
+                  <label><input type="checkbox" id="anonPiiPhone" checked /> Telèfons</label>
+                  <label><input type="checkbox" id="anonPiiIban" checked /> IBAN</label>
+                  <label><input type="checkbox" id="anonPiiDate" /> Dates</label>
+                  <label><input type="checkbox" id="anonPiiSig" checked /> Firmes</label>
+                </div>
+
+                <div class="anon-ai-box">
+                  <div class="anon-ai-row">
+                    <span class="anon-ai-title">IA Local:</span>
+                    <div class="anon-pii-checks cols-3">
+                      <label><input type="checkbox" id="anonAiPer" /> Noms</label>
+                      <label><input type="checkbox" id="anonAiLoc" /> Llocs</label>
+                      <label><input type="checkbox" id="anonAiOrg" /> Entitats</label>
+                    </div>
+                  </div>
+                  <div id="anonAiStatus" class="anon-ai-status">Primer ús descarrega el model a la caché.</div>
+                </div>
+
+                <input type="text" id="anonCustomTerms" class="form-control anon-terms-input" placeholder="Paraules/noms extra (ex: Joan Garcia, C/ Major)" />
+
+                <div class="anon-scan-btns">
+                  <button type="button" class="btn-sm" id="anonScanPageBtn">Detectar full</button>
+                  <button type="button" class="btn-sm accent" id="anonScanAllBtn">Detectar TOT</button>
+                  <button type="button" class="btn-sm" id="anonOcrPageBtn" title="Per a PDFs escanejats en imatge sense text seleccionable (Tesseract OCR local)">OCR full</button>
+                  <button type="button" class="btn-sm danger" id="anonCancelScanBtn" style="display:none;">Aturar</button>
+                </div>
+
+                <div class="anon-progress-wrap" id="anonProgressWrap">
+                  <div class="anon-progress-track">
+                    <div class="anon-progress-bar" id="anonProgressBar"></div>
+                  </div>
+                  <span class="anon-progress-text" id="anonProgressText">0%</span>
+                </div>
+
+                <div class="anon-review-header">
+                  <div class="anon-section-title" style="margin:0;">2. Censures del full</div>
+                  <label class="anon-preview-toggle" title="Mostra ressaltat transparent per llegir el text abans de tapar-lo">
+                    <input type="checkbox" id="anonPreviewMode" checked />
+                    <span>Transparent</span>
+                  </label>
+                </div>
+
+                <div class="anon-tool-btns">
+                  <button type="button" class="btn-sm" id="anonUndoBtn" title="Drecera: Ctrl+Z">Desfer</button>
+                  <button type="button" class="btn-sm danger" id="anonClearPageBtn">Netejar full</button>
+                  <button type="button" class="btn-sm danger" id="anonClearAllBtn">Netejar tot</button>
+                </div>
+              </div>
+
+              <div id="anonBoxesList" class="anon-boxes-list"></div>
+            </aside>
+          </div>
+        </div>
+
+        <!-- Peu homogeneïtzat del Pas 2 -->
+        <div class="wizard-step-footer step2-footer">
+          <button type="button" class="btn-secondary inline-btn" id="backToStep1Btn">
+            ← Anterior
+          </button>
+          <span id="anonSummary" class="stats step-footer-center"></span>
+          <button type="button" class="btn-primary inline-btn" id="goToStep3Btn">
+            Següent →
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== PAS 3: ÍNDEX I EXPORTACIÓ ==================== -->
+    <section class="step-panel" id="stepPanel3">
+      <div class="card step3-shell">
+        <div class="export-grid">
+          <!-- Esquerra: Previsualització en directe de la portada A4 / resum -->
+          <div class="preview-stage-pane">
+            <div class="card-title">
+              <span id="previewStageTitle">Resum de fusió directa (sense índex)</span>
+              <span class="badge" id="indexPagesBadge">0 pàgines</span>
+            </div>
+            <div class="a4-preview-scroll">
+              <div class="a4-preview-sheet" id="indexPreviewContent"></div>
+            </div>
+          </div>
+
+          <!-- Dreta: Configuració seccionada (1. Fitxer i Optimització · 2. Índex · 3. Peu i Avançades) -->
+          <div class="export-config-pane">
+            <div class="export-config-scroll">
+              <!-- Secció 1: Fitxer i Optimització (primer de tot!) -->
+              <div class="config-section">
+                <div class="config-section-title">1. Fitxer i optimització</div>
+
+                <div class="form-group" style="margin-bottom: 10px;">
+                  <label for="outputFilename">Nom del fitxer PDF final</label>
+                  <input type="text" id="outputFilename" class="form-control" value="FALCO_Documents.pdf" />
+                </div>
+
+                <div class="gs-optimize-box" style="margin-bottom: 0;">
+                  <div class="gs-optimize-header">
+                    <label for="gsProfile" style="margin:0;">Optimitzar mida (conserva text)</label>
+                    <span class="badge" id="gsStatusBadge">Comprovant...</span>
+                  </div>
+                  <select id="gsProfile" class="form-control">
+                    <option value="none" selected>Sense recomprimir (original + Object Streams)</option>
+                    <option value="ebook">Equilibrada · Correu / Pantalla (150 DPI)</option>
+                    <option value="screen">Màxima compressió · Seu electrònica (72–100 DPI)</option>
+                    <option value="printer">Alta qualitat · Impressió optimitzada (300 DPI)</option>
+                  </select>
+                  <label class="checkbox-label" id="gsGrayscaleWrap" style="margin-top:6px;font-size:12px;">
+                    <input type="checkbox" id="optGsGrayscale" />
+                    <span>Convertir a escala de grisos</span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Secció 2: Índex automàtic (desmarcat per defecte) -->
+              <div class="config-section">
+                <div class="config-section-title">2. Índex automàtic</div>
+
+                <label class="checkbox-label index-toggle-box" style="margin-bottom: 0;">
+                  <input type="checkbox" id="optIncludeIndex" autocomplete="off" />
+                  <span><strong>Incloure pàgina d'índex automàtic</strong><br><small>Afegeix portada paginada al principi del PDF</small></span>
+                </label>
+
+                <div id="indexOptionsSection" hidden style="margin-top: 10px;">
+                  <div class="form-group" style="margin-bottom: 8px;">
+                    <label for="indexTitle">Títol de l'índex (1a pàgina)</label>
+                    <input type="text" id="indexTitle" class="form-control" value="ÍNDEX DE DOCUMENTS" />
+                  </div>
+
+                  <div class="form-group" style="margin-bottom: 8px;">
+                    <label for="indexSubtitle">Subtítol o expedient (opcional)</label>
+                    <input type="text" id="indexSubtitle" class="form-control" placeholder="Ex: Expedient 2026/045" />
+                  </div>
+
+                  <label class="checkbox-label index-only-opt" style="font-size: 12.5px;">
+                    <input type="checkbox" id="optClickable" checked />
+                    <span><strong>Índex clicable</strong> (enllaços interns a cada document)</span>
+                  </label>
+                </div>
+              </div>
+
+              <!-- Secció 3: Navegació, peu i opcions avançades -->
+              <div class="config-section" style="margin-bottom: 0;">
+                <div class="config-section-title">3. Navegació i peu de pàgina</div>
+
+                <div class="checkbox-group compact-checks" style="margin-top: 2px !important;">
+                  <label class="checkbox-label">
+                    <input type="checkbox" id="optBookmarks" checked />
+                    <span><strong>Marcadors laterals</strong> (Bookmarks)</span>
+                  </label>
+
+                  <label class="checkbox-label">
+                    <input type="checkbox" id="optPageNumbers" checked />
+                    <span><strong>Numerar pàgines al peu</strong></span>
+                  </label>
+                </div>
+
+                <details class="advanced-options" style="margin-bottom: 0;">
+                  <summary>Opcions avançades (peu, marca d'aigua, DPI)</summary>
+                  <div class="advanced-body">
+                    <div class="checkbox-group compact-checks" style="margin: 4px 0 10px;">
+                      <label class="checkbox-label index-only-opt">
+                        <input type="checkbox" id="optBackToIndex" checked />
+                        <span>Botó <strong>«Tornar a l'índex»</strong> a cada pàgina</span>
+                      </label>
+
+                      <label class="checkbox-label index-only-opt">
+                        <input type="checkbox" id="optShowDocPages" checked />
+                        <span>Mostrar <em>(X pàg.)</em> a l'índex</span>
+                      </label>
+
+                      <label class="checkbox-label index-only-opt">
+                        <input type="checkbox" id="optShowDate" checked />
+                        <span>Incloure data a la capçalera</span>
+                      </label>
+
+                      <label class="checkbox-label index-only-opt">
+                        <input type="checkbox" id="optNumberIndex" />
+                        <span>Numerar també les pàgines de l'índex</span>
+                      </label>
+                    </div>
+
+                    <div class="form-group">
+                      <label for="pageNumberPos">Posició del número de pàgina</label>
+                      <select id="pageNumberPos" class="form-control">
+                        <option value="bottom-right" selected>Inferior dreta</option>
+                        <option value="bottom-center">Inferior centrada</option>
+                        <option value="bottom-left">Inferior esquerra</option>
+                      </select>
+                    </div>
+
+                    <div class="form-group">
+                      <label for="watermarkText">Marca d'aigua diagonal (opcional)</label>
+                      <input type="text" id="watermarkText" class="form-control" placeholder="Ex: CÒPIA ANONIMITZADA" />
+                    </div>
+
+                    <div class="form-group" style="margin-bottom: 0;">
+                      <label for="qualityProfile">Qualitat de pàgines censurades / aplanades</label>
+                      <select id="qualityProfile" class="form-control">
+                        <option value="high" selected>Alta (~200 DPI · Arxiu i impressió)</option>
+                        <option value="standard">Estàndard (~140 DPI · Lleuger per correu)</option>
+                      </select>
+                    </div>
+                  </div>
+                </details>
+              </div>
+            </div>
+
+            <div class="progress-wrap" id="progressWrap">
+              <div class="progress-bar" id="progressBar"></div>
+            </div>
+            <div id="statusBox" class="status-box"></div>
+          </div>
+        </div>
+
+        <!-- Peu homogeneïtzat del Pas 3 -->
+        <div class="wizard-step-footer step3-footer">
+          <button type="button" class="btn-secondary inline-btn" id="backToStep2Btn">
+            ← Anterior
+          </button>
+          <div class="step-footer-actions">
+            <button type="button" class="btn-secondary inline-btn" id="previewPdfBtn" disabled>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+              Previsualitzar PDF
+            </button>
+            <button type="button" class="btn-primary inline-btn" id="generateBtn" disabled>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                <polyline points="7 10 12 15 17 10"></polyline>
+                <line x1="12" y1="15" x2="12" y2="3"></line>
+              </svg>
+              Generar i Descarregar PDF
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Peu institucional compacte i centrat (zero doble scroll en 1080p) -->
+  <footer class="app-footer">
+    <div class="app-footer-inner">
+      <a href="https://www.santjoanvilatorrada.cat" target="_blank" rel="noopener noreferrer" class="footer-brand" title="Ajuntament de Sant Joan de Vilatorrada">
+        <img src="ajuntament_logo.png" alt="Ajuntament de Sant Joan de Vilatorrada" class="footer-ajuntament-logo" />
+      </a>
+      <span class="footer-divider" aria-hidden="true"></span>
+      <div class="footer-meta">
+        <span>© 2026 Ajuntament de Sant Joan de Vilatorrada · Tots els drets reservats</span>
+        <span class="footer-sep" aria-hidden="true">·</span>
+        <span class="footer-ver">FALCÓ v1.0</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Modal de previsualització del PDF final -->
+  <div class="modal-backdrop" id="pdfModal">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>Previsualització del PDF generat per FALCÓ</h3>
+        <div class="modal-actions">
+          <button type="button" class="btn-sm accent" id="modalDownloadBtn">Descarregar PDF</button>
+          <button type="button" class="btn-sm" id="closeModalBtn">Tancar</button>
+        </div>
+      </div>
+      <iframe id="pdfModalFrame" class="modal-frame" title="Previsualització PDF"></iframe>
+    </div>
+  </div>
+
+  <!-- Modal selector visual per eliminar/excloure pàgines d'un PDF -->
+  <div class="modal-backdrop" id="pageSelectorModal">
+    <div class="modal-content page-modal-content">
+      <div class="modal-header">
+        <div>
+          <h3 id="pageSelectorTitle">Gestionar pàgines</h3>
+        </div>
+        <button type="button" class="btn-sm" id="cancelPagesBtn">Tancar</button>
+      </div>
+
+      <div class="page-selector-toolbar">
+        <div class="range-bar">
+          <label for="pageRangeInput">Rangs inclosos:</label>
+          <input type="text" id="pageRangeInput" class="form-control" placeholder="Ex: 1-3, 5, 8-10" />
+          <button type="button" class="btn-sm" id="applyRangeBtn">Aplicar rang</button>
+        </div>
+        <div class="toolbar-actions">
+          <div class="thumb-size-group" title="Mida de les miniatures">
+            <button type="button" class="btn-sm" id="thumbSizeSmBtn">S</button>
+            <button type="button" class="btn-sm accent" id="thumbSizeMdBtn">M</button>
+            <button type="button" class="btn-sm" id="thumbSizeLgBtn">L</button>
+          </div>
+          <button type="button" class="btn-sm accent" id="rotateAllPagesBtn" title="Girar totes les pàgines 90° en sentit horari">↻ Girar tot 90°</button>
+          <button type="button" class="btn-sm" id="selectAllPagesBtn">Seleccionar totes</button>
+          <button type="button" class="btn-sm" id="invertPagesBtn">Invertir selecció</button>
+        </div>
+      </div>
+
+      <div id="pageSelectorError" class="page-selector-error"></div>
+
+      <div id="pageThumbGrid" class="page-thumb-grid size-md"></div>
+
+      <!-- Lightbox de lupa ràpida per inspeccionar una pàgina en gran -->
+      <div id="thumbZoomOverlay" class="thumb-zoom-overlay">
+        <div class="thumb-zoom-box">
+          <div class="thumb-zoom-bar">
+            <span id="thumbZoomTitle">Pàgina 1</span>
+            <button type="button" class="btn-sm" id="thumbZoomCloseBtn">Tancar vista (Esc)</button>
+          </div>
+          <div class="thumb-zoom-scroll">
+            <canvas id="thumbZoomCanvas"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <div class="page-modal-footer">
+        <span id="pageSelectorSubtitle" class="stats"></span>
+        <div class="page-modal-footer-actions">
+          <button type="button" class="btn-primary" id="savePagesBtn" style="width: auto; padding: 9px 18px;">
+            Aplicar canvis
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notificació global discreta visible a qualsevol pas -->
+  <div id="globalToast" class="global-toast" role="status" aria-live="polite"></div>
+
+</body>
+</html>
