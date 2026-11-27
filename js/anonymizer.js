@@ -90,7 +90,7 @@ window.FalcoAnonymizer = (function () {
       'anonPiiDni', 'anonPiiEmail', 'anonPiiPhone', 'anonPiiIban', 'anonPiiDate', 'anonPiiSig',
       'anonAiPer', 'anonAiLoc', 'anonAiOrg', 'anonAiStatus', 'anonCustomTerms', 'anonPreviewMode',
       'anonScanPageBtn', 'anonScanAllBtn', 'anonOcrPageBtn', 'anonCancelScanBtn',
-      'anonProgressWrap', 'anonProgressBar', 'anonProgressText',
+      'anonProgressWrap', 'anonProgressBar', 'anonProgressText', 'anonProgressLabel',
       'anonUndoBtn', 'anonClearPageBtn', 'anonClearAllBtn',
       'anonSummary', 'anonBoxesList', 'privacyTotalBadge'
     ];
@@ -651,20 +651,29 @@ window.FalcoAnonymizer = (function () {
     return foundBoxes;
   }
 
-  function setScanProgress(pct, label = '') {
+  function setScanProgress(pct, label = '', { busy = false, pctLabel = null, showCancel = true } = {}) {
     if (!dom.anonProgressWrap) return;
     if (pct === null) {
       dom.anonProgressWrap.classList.remove('visible');
       dom.anonProgressBar.style.width = '0%';
+      dom.anonProgressBar.classList.remove('is-busy');
       dom.anonProgressText.textContent = '0%';
+      if (dom.anonProgressLabel) dom.anonProgressLabel.textContent = '';
       if (dom.anonCancelScanBtn) dom.anonCancelScanBtn.style.display = 'none';
       return;
     }
     const clamped = Math.max(0, Math.min(100, Math.round(pct)));
     dom.anonProgressWrap.classList.add('visible');
     dom.anonProgressBar.style.width = `${clamped}%`;
-    dom.anonProgressText.textContent = `${clamped}%`;
-    if (dom.anonCancelScanBtn) dom.anonCancelScanBtn.style.display = 'inline-block';
+    dom.anonProgressBar.classList.toggle('is-busy', Boolean(busy));
+    dom.anonProgressText.textContent = pctLabel !== null ? pctLabel : `${clamped}%`;
+    if (dom.anonProgressLabel && label) {
+      dom.anonProgressLabel.textContent = label;
+      dom.anonProgressLabel.title = label;
+    }
+    if (dom.anonCancelScanBtn) {
+      dom.anonCancelScanBtn.style.display = showCancel ? 'inline-block' : 'none';
+    }
     if (label && dom.anonAiStatus) {
       dom.anonAiStatus.textContent = label;
       dom.anonAiStatus.className = 'anon-ai-status';
@@ -699,24 +708,56 @@ window.FalcoAnonymizer = (function () {
 
     try {
       const targetSlots = allDossier ? timeline : [getCurrentSlot()];
-      setScanProgress(3, `Iniciant anàlisi de ${targetSlots.length} ${targetSlots.length === 1 ? 'full' : 'fulls'}...`);
+      const totalSlots = targetSlots.length;
+      const prefix = aiTypes.length > 0 ? 'Pas 3/3 · ' : '';
+      setScanProgress(
+        4,
+        `Preparant anàlisi de ${totalSlots} ${totalSlots === 1 ? 'pàgina' : 'pàgines'}...`,
+        { busy: true }
+      );
 
-      for (let i = 0; i < targetSlots.length; i++) {
+      for (let i = 0; i < totalSlots; i++) {
         if (cancelScanRequested) break;
         const slot = targetSlots[i];
         if (!slot) continue;
 
-        const basePct = Math.round((i / targetSlots.length) * 100);
+        const pageNum = i + 1;
+        const pagePrefix = `${prefix}Processant pàgina ${pageNum} de ${totalSlots}`;
+        const basePct = Math.round((i / totalSlots) * 100);
         setScanProgress(
           Math.max(4, basePct),
-          `Analitzant full ${i + 1}/${targetSlots.length} (${slot.docTitle} · pàg. ${slot.localPageNum})...`
+          `${pagePrefix} — ${slot.docTitle} (pàg. ${slot.localPageNum})...`,
+          { busy: aiTypes.length > 0 }
         );
         await new Promise(r => setTimeout(r, 0));
 
-        const detected = await detectPiiOnSlot(slot, regexList, aiTypes, (modelPct, msg) => {
-          // Si s'està descarregant el model IA el primer cop, mostrem el seu % real
-          if (msg && msg.includes('Descarregant')) {
-            setScanProgress(modelPct, msg);
+        const detected = await detectPiiOnSlot(slot, regexList, aiTypes, (workerPct, msg, meta = {}) => {
+          if (meta.phase === 'wasm' || meta.phase === 'model') {
+            setScanProgress(
+              typeof workerPct === 'number' ? workerPct : 15,
+              msg || 'Carregant model IA...',
+              { busy: Boolean(meta.busy) }
+            );
+          } else if (meta.phase === 'init') {
+            setScanProgress(100, msg || 'Inicialitzant xarxa neuronal IA en memòria...', {
+              busy: true,
+              pctLabel: 'IA…'
+            });
+          } else if (meta.phase === 'ready') {
+            setScanProgress(
+              Math.max(4, basePct),
+              `${pagePrefix} (iniciant detecció IA)...`,
+              { busy: true }
+            );
+          } else if (meta.phase === 'infer' && meta.totalChunks) {
+            const subFrac = (meta.chunk - 0.5) / meta.totalChunks;
+            const livePct = Math.round(((i + subFrac) / totalSlots) * 100);
+            const chunkInfo = meta.totalChunks > 1 ? ` · bloc ${meta.chunk}/${meta.totalChunks}` : '';
+            setScanProgress(
+              Math.max(5, Math.min(99, livePct)),
+              `${pagePrefix} (IA${chunkInfo})...`,
+              { busy: true }
+            );
           } else if (msg) {
             setAiStatus(msg);
           }
@@ -741,8 +782,12 @@ window.FalcoAnonymizer = (function () {
           }
         }
 
-        const donePct = Math.round(((i + 1) / targetSlots.length) * 100);
-        setScanProgress(donePct, `Analitzat full ${i + 1}/${targetSlots.length}...`);
+        const donePct = Math.round(((i + 1) / totalSlots) * 100);
+        setScanProgress(
+          donePct,
+          `${pagePrefix} completada (${added} trobades)`,
+          { busy: pageNum < totalSlots }
+        );
         if (slot === getCurrentSlot()) {
           drawOverlay();
           updateSidebar();
@@ -812,7 +857,10 @@ window.FalcoAnonymizer = (function () {
     dom.anonScanAllBtn.disabled = true;
 
     try {
-      setAiStatus('Carregant motor OCR local (Tesseract.js)...');
+      setScanProgress(8, `OCR · Carregant motor Tesseract (pàgina ${slot.dossierPageNum}/${timeline.length})...`, {
+        busy: true,
+        showCancel: false
+      });
 
       // Comprovem si el servidor FALCÓ té Tesseract OCR + idiomes (cat+spa) precarregats en local
       let hasLocalTesseract = false;
@@ -839,8 +887,17 @@ window.FalcoAnonymizer = (function () {
 
       const ocrOptions = {
         logger: (m) => {
-          if (m.status === 'recognizing text' && typeof m.progress === 'number') {
-            setAiStatus(`OCR llegint escaneig (${Math.round(m.progress * 100)}%)...`);
+          if (m.status === 'loading tesseract core' || m.status === 'initializing tesseract') {
+            setScanProgress(18, 'OCR · Inicialitzant motor WebAssembly...', { busy: true, showCancel: false });
+          } else if (m.status === 'loading language traineddata') {
+            const p = typeof m.progress === 'number' ? Math.round(20 + m.progress * 20) : 30;
+            setScanProgress(p, 'OCR · Carregant diccionaris català i castellà...', { busy: true, showCancel: false });
+          } else if (m.status === 'recognizing text' && typeof m.progress === 'number') {
+            const p = Math.round(40 + m.progress * (aiTypes.length > 0 ? 45 : 58));
+            setScanProgress(p, `OCR · Llegint escaneig (${Math.round(m.progress * 100)}%)...`, {
+              busy: false,
+              showCancel: false
+            });
           }
         }
       };
@@ -860,7 +917,21 @@ window.FalcoAnonymizer = (function () {
       const effectiveRegexList = [...regexList];
 
       if (aiTypes.length > 0 && window.FalcoAiNer && fullOcrText.trim().length > 5) {
-        const entities = await window.FalcoAiNer.detectEntities(fullOcrText, aiTypes, (_p, msg) => setAiStatus(msg));
+        setScanProgress(88, 'OCR · Analitzant noms/entitats amb IA...', { busy: true, showCancel: false });
+        const entities = await window.FalcoAiNer.detectEntities(fullOcrText, aiTypes, (p, msg, meta = {}) => {
+          if (meta.phase === 'init') {
+            setScanProgress(92, msg || 'OCR · Inicialitzant model IA en memòria...', {
+              busy: true,
+              pctLabel: 'IA…',
+              showCancel: false
+            });
+          } else if (msg) {
+            setScanProgress(typeof p === 'number' ? Math.max(85, Math.min(98, p)) : 90, msg, {
+              busy: true,
+              showCancel: false
+            });
+          }
+        });
         appendAiEntityRegexes(effectiveRegexList, entities, ' (OCR)');
       }
 
@@ -903,6 +974,7 @@ window.FalcoAnonymizer = (function () {
       console.error('Error OCR:', err);
       setAiStatus(err.message || 'Error executant OCR.', true);
     } finally {
+      setScanProgress(null);
       dom.anonOcrPageBtn.disabled = false;
       dom.anonScanPageBtn.disabled = false;
       dom.anonScanAllBtn.disabled = false;
@@ -1128,6 +1200,9 @@ window.FalcoAnonymizer = (function () {
     if (dom.anonCancelScanBtn) {
       dom.anonCancelScanBtn.addEventListener('click', () => {
         cancelScanRequested = true;
+        if (dom.anonProgressLabel) {
+          dom.anonProgressLabel.textContent = 'Aturant anàlisi en acabar el pas actual...';
+        }
       });
     }
     if (dom.anonOcrPageBtn) {

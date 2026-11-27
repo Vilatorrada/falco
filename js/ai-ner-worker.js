@@ -21,7 +21,13 @@ function normalizeAllCapsForNer(text) {
 async function ensurePipeline(origin) {
   if (nerPipeline) return nerPipeline;
 
-  self.postMessage({ type: 'progress', pct: 5, message: 'Carregant motor WebAssembly en segon pla...' });
+  self.postMessage({
+    type: 'progress',
+    phase: 'wasm',
+    pct: 10,
+    busy: true,
+    message: 'Pas 1/3 · Carregant motor IA WebAssembly...'
+  });
 
   // Comprovem si el servidor FALCÓ serveix Transformers.js + ONNX WASM en local (0 consultes externes)
   const localTransformersUrl = `${origin}/lib/transformers/transformers.min.js`;
@@ -64,27 +70,80 @@ async function ensurePipeline(origin) {
     env.allowLocalModels = true;
     env.allowRemoteModels = false;
     env.useBrowserCache = canUseBrowserCache;
-    self.postMessage({ type: 'progress', pct: 15, message: 'Carregant model IA local des del servidor FALCÓ...' });
+    self.postMessage({
+      type: 'progress',
+      phase: 'model',
+      pct: 15,
+      busy: true,
+      message: 'Pas 2/3 · Carregant model IA des del servidor...'
+    });
   } else {
     env.allowLocalModels = false;
     env.allowRemoteModels = true;
     env.useBrowserCache = canUseBrowserCache;
+    self.postMessage({
+      type: 'progress',
+      phase: 'model',
+      pct: 15,
+      busy: true,
+      message: 'Pas 2/3 · Descarregant model IA local...'
+    });
   }
 
+  const actionVerb = hasLocalModel ? 'Carregant model IA' : 'Descarregant model IA';
   nerPipeline = await pipeline('token-classification', MODEL_ID, {
     quantized: true,
     progress_callback: (info) => {
+      if (!info) return;
+      const isOnnx = Boolean(info.file && info.file.endsWith('.onnx'));
       if (info.status === 'progress' && typeof info.progress === 'number') {
+        const rawPct = Math.round(info.progress);
+        if (!isOnnx) {
+          self.postMessage({
+            type: 'progress',
+            phase: 'model',
+            pct: 18,
+            busy: true,
+            message: 'Pas 2/3 · Carregant diccionari i configuració IA...'
+          });
+        } else if (rawPct >= 99) {
+          self.postMessage({
+            type: 'progress',
+            phase: 'init',
+            pct: 100,
+            busy: true,
+            message: 'Pas 2/3 · Inicialitzant xarxa neuronal IA en memòria...'
+          });
+        } else {
+          const scaledPct = Math.round(20 + rawPct * 0.78);
+          self.postMessage({
+            type: 'progress',
+            phase: 'model',
+            pct: scaledPct,
+            busy: false,
+            message: `Pas 2/3 · ${actionVerb} (${rawPct}%)...`
+          });
+        }
+      } else if (info.status === 'done' && isOnnx) {
+        // Just quan acaba de baixar el fitxer .onnx, ONNX Runtime compila el model en RAM (2-6 s)
         self.postMessage({
           type: 'progress',
-          pct: Math.round(info.progress),
-          message: `Descarregant model IA local (${Math.round(info.progress)}%)...`
+          phase: 'init',
+          pct: 100,
+          busy: true,
+          message: 'Pas 2/3 · Inicialitzant xarxa neuronal IA en memòria...'
         });
       }
     }
   });
 
-  self.postMessage({ type: 'progress', pct: 100, message: 'Model IA local llest!' });
+  self.postMessage({
+    type: 'progress',
+    phase: 'ready',
+    pct: 100,
+    busy: true,
+    message: 'Pas 3/3 · Model IA llest! Processant pàgines...'
+  });
   return nerPipeline;
 }
 
@@ -123,6 +182,14 @@ self.addEventListener('message', async (e) => {
     const allowedSet = new Set(allowedTypes);
 
     for (let c = 0; c < chunks.length; c++) {
+      self.postMessage({
+        type: 'progress',
+        phase: 'infer',
+        chunk: c + 1,
+        totalChunks: chunks.length,
+        pct: Math.round(((c + 1) / chunks.length) * 100),
+        message: `Analitzant bloc ${c + 1}/${chunks.length} amb IA...`
+      });
       const rawTokens = await pipe(chunks[c], { ignore_labels: ['O'] });
       let current = null;
 

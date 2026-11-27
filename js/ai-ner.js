@@ -20,7 +20,7 @@ window.FalcoAiNer = (function () {
     worker.addEventListener('message', (e) => {
       const msg = e.data || {};
       if (msg.type === 'progress') {
-        activeProgressCb(msg.pct, msg.message);
+        activeProgressCb(msg.pct, msg.message, msg);
       } else if (msg.type === 'result') {
         const entry = pending.get(msg.id);
         if (entry) {

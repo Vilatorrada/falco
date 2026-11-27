@@ -228,11 +228,15 @@
                   <button type="button" class="btn-sm danger" id="anonCancelScanBtn" style="display:none;">Aturar</button>
                 </div>
 
-                <div class="anon-progress-wrap" id="anonProgressWrap">
+                <div class="anon-progress-wrap" id="anonProgressWrap" role="status" aria-live="polite">
+                  <div class="anon-progress-top">
+                    <span class="anon-spinner" aria-hidden="true"></span>
+                    <span class="anon-progress-label" id="anonProgressLabel">Preparant anàlisi...</span>
+                    <span class="anon-progress-text" id="anonProgressText">0%</span>
+                  </div>
                   <div class="anon-progress-track">
                     <div class="anon-progress-bar" id="anonProgressBar"></div>
                   </div>
-                  <span class="anon-progress-text" id="anonProgressText">0%</span>
                 </div>
 
                 <div class="anon-review-header">
