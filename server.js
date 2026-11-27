@@ -357,6 +357,14 @@ if (require.main === module) {
     const aiLabel = hasLocalAiModel() ? 'Model IA local ACTIU' : 'Model IA sota demanda';
     console.log(`FALCÓ v1.0 disponible a http://localhost:${PORT} · ${gsLabel} · ${aiLabel}`);
   });
+
+  // Tancament net en Docker / Dokploy quan arriba SIGTERM o SIGINT
+  const shutdown = () => {
+    server.close(() => process.exit(0));
+    setTimeout(() => process.exit(0), 5000).unref();
+  };
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
 }
 
 module.exports = { server, detectGhostscriptBinary };

@@ -50,7 +50,18 @@ docker build --build-arg PRELOAD_AI_MODEL=true -t falco-pdf:1.0 .
 docker run -d -p 3000:3000 --name falco-pdf falco-pdf:1.0
 ```
 
-### Opció B — En local amb Node.js (>= 18)
+### Opció B — Desplegament a Dokploy (Producció / Intranet)
+1. A Dokploy, crea un servei de tipus **Application** (més net que Compose per a un sol contenidor).
+2. **Provider:** Git / GitHub -> `https://github.com/Vilatorrada/falco.git`, branca **`main`**.
+3. **Build Type:** **Dockerfile** (`Dockerfile`, context `.`).
+4. **Domains:** assigna el teu domini (ex. `falco.santjoanvilatorrada.cat`), activa **HTTPS (Let's Encrypt)** i indica **Container Port: `3000`**.
+5. *(Opcional)* Si vols que el servidor serveixi el model IA NER des de la pròpia intranet (sense dependre de HuggingFace), afegeix als **Build Arguments**:
+   ```env
+   PRELOAD_AI_MODEL=true
+   ```
+6. Fes clic a **Deploy**. El contenidor inclou Ghostscript i `HEALTHCHECK` a `/healthz`.
+
+### Opció C — En local amb Node.js (>= 18)
 ```bash
 npm start
 ```
